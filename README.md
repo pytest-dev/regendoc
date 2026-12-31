@@ -28,3 +28,20 @@ regendoc copies examples from documentation into custom folders and renders it
 
    ============================== 1 passed in 0.01s ===============================
 ```
+
+## Skipping a command in reStructuredText
+
+To show a shell example without running it or updating its output, put a
+top-level `.. regendoc:skip` comment before the block introduction:
+
+```rst
+.. regendoc:skip
+
+.. code-block:: console
+
+   $ echo example
+   hand-written output
+```
+
+The comment is invisible in rendered documentation. It applies only to the
+next indented block and leaves file creation and later commands unchanged.

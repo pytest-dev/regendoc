@@ -10,7 +10,7 @@ from regendoc.parse import (
     parse_actions,
     LineBlock as LB,
 )
-from regendoc.actions import Action, process, write
+from regendoc.actions import Action, process, wipe, write
 
 from regendoc import run, check_file
 
@@ -322,6 +322,70 @@ py.test: no-boilerplate testing with Python
 
 .. toctree::
 """
+
+
+@pytest.mark.parametrize("prompt", ["$", "examples $"])
+def test_skip_command(fake_file: Path, prompt: str) -> None:
+    content = f"""\
+.. regendoc:skip
+
+.. code-block:: console
+
+    {prompt} echo skipped
+    keep this output
+
+Next example::
+
+    $ echo updated
+    old output
+"""
+    (action,) = parse_actions(content, file=fake_file)
+    assert action.target == "echo updated"
+    action.new_content = "updated\n"
+    corrected = correct_content(content.splitlines(True), [action])
+    assert "".join(corrected) == content.replace("old output", "updated")
+
+
+def test_skip_after_wipe(fake_file: Path) -> None:
+    content = """\
+.. regendoc:wipe
+
+.. regendoc:skip
+
+Example::
+
+    $ echo skipped
+"""
+    assert [action.command for action in parse_actions(content, fake_file)] == [wipe]
+
+
+def test_skip_marker_in_prose(fake_file: Path) -> None:
+    content = """\
+Do not confuse this example with .. regendoc:skip
+
+Example::
+
+    $ echo updated
+"""
+    (action,) = parse_actions(content, file=fake_file)
+    assert action.target == "echo updated"
+
+
+def test_skip_does_not_hide_file_or_later_command(fake_file: Path) -> None:
+    content = """\
+.. regendoc:skip
+
+.. code:: python
+
+    # content of example.py
+    print("example")
+
+Run it::
+
+    $ python example.py
+"""
+    actions = parse_actions(content, file=fake_file)
+    assert [action.command for action in actions] == [write, process]
 
 
 def test_wipe(tmp_path: Path) -> None:

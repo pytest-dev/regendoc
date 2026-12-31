@@ -129,7 +129,17 @@ def classify(
 
 def parse_actions(content: list[str] | str, file: Path) -> Iterable[Action]:
     lines = content if isinstance(content, list) else content.splitlines(True)
-    for indent, line, data in blocks(lines, is_markdown=file.suffix == ".md"):
+    is_markdown = file.suffix == ".md"
+    skip_command = False
+    for indent, line, data in blocks(lines, is_markdown=is_markdown):
         action = classify(lines=data, indent=indent, line=line, file=file)
-        if action is not None:
+        if action is not None and not (skip_command and action.command is process):
             yield action
+        # The comment and the literal block introduction share an RST block.
+        # Only the immediately following block can consume the marker.
+        skip_command = (
+            not is_markdown
+            and not indent
+            and (action is None or action.command is wipe)
+            and any(item.rstrip() == ".. regendoc:skip" for item in data)
+        )
